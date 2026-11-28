@@ -1,5 +1,9 @@
 #include "main.h"
 
+LARGE_INTEGER frequency;
+LARGE_INTEGER lastFrame;
+double FrameTime = 0.0;
+
 HWND g_window_handle = 0;
 MONITORINFO G_MonitorInfo;
 
@@ -13,6 +17,7 @@ int width = 900;
 int height = 900;
 
 SCENE_BIT_MAP g_backbuffer;
+std::vector<SceneObject> objectsToDraw;
 
 Mesh Object;
 bool loadObject = Object.loadObjFile("./Untitled.obj");
@@ -40,16 +45,20 @@ void paintBitMap(display *DisplayObject)
     }
 }
 
-void DrawObject(Mesh objectToDraw, Vector3d<double> LightRay, Camera camera, Pixel Color, Transform p_transformMatrix, bool Debug)
+void DrawObject(Mesh* objectToDraw, Vector3d<double> LightRay, Camera camera, Pixel* Color, Transform* p_transformMatrix)
 {
     // setting up the rendering pipeline with Model, view, scale
-    Matrix<double,4,4> model = p_transformMatrix.getModelMatrix();
+    Matrix<double,4,4> model = p_transformMatrix->getModelMatrix();
     Matrix<double,4,4> view = camera.getViewMatrix();
     Matrix<double,4,4> proj = camera.getProjectionMatrix();
 
+    Vector4d BoundingBoxTest = view.GetFourByFourMatrixMultiplication(model).getVector4d(objectToDraw->getBoundingCenter());
+    double ObjectRadius = objectToDraw->getSphereRadius();
+    if (BoundingBoxTest.z - ObjectRadius > 0) return;
+
     Matrix<double,4,4> Perspective = proj.GetFourByFourMatrixMultiplication(view).GetFourByFourMatrixMultiplication(model);
 
-    const std::vector<Vector3d<double>>& vertices = objectToDraw.getVertices();
+    const std::vector<Vector3d<double>>& vertices = objectToDraw->getVertices();
     std::vector<Vector4d> Pairs;
 
     for (size_t  i = 0; i < vertices.size(); i++)
@@ -68,8 +77,8 @@ void DrawObject(Mesh objectToDraw, Vector3d<double> LightRay, Camera camera, Pix
         worldVertices.push_back(Vector3d<double>(w.x, w.y, w.z));
     }
 
-    std::vector<Triangle> modelTriangles = objectToDraw.getTriangles();
-    std::vector<Pixel> modelColors = objectToDraw.getColors();
+    std::vector<Triangle> modelTriangles = objectToDraw->getTriangles();
+    std::vector<Pixel> modelColors = objectToDraw->getColors();
 
     for(size_t i = 0; i < modelTriangles.size(); i++)
     {
@@ -81,31 +90,41 @@ void DrawObject(Mesh objectToDraw, Vector3d<double> LightRay, Camera camera, Pix
         Vector3d<double> PointOneWorldPos   = worldVertices[currentTriangle.v0Index];
         Vector3d<double> PointTwoWorldPos   = worldVertices[currentTriangle.v1Index];
         Vector3d<double> PointThreeWorldPos = worldVertices[currentTriangle.v2Index];
+
+        Vector4d corners[3] = {pointOne, pointTwo, pointThree};
     
-        if (pointOne.z + pointOne.w < 0 || pointTwo.z + pointTwo.w < 0 || pointThree.z + pointThree.w < 0) continue;
-        if( !UsefulFunctions.backFaceCullingCheck(&pointOne, &pointTwo, &pointThree) ) { continue; }
+        std::vector<Vector4d> ClippedCorners = UsefulFunctions.applySutherlandClipping(corners);
 
-        std::pair<double,double> ScreenPointOne = UsefulFunctions.putToScreen(&pointOne, width, height);
-        std::pair<double,double> ScreenPointTwo = UsefulFunctions.putToScreen(&pointTwo, width, height);
-        std::pair<double,double> ScreenPointThree = UsefulFunctions.putToScreen(&pointThree, width, height);
+        if(ClippedCorners.size() < 3) continue;
 
-        double faceBrightness = DisplayObject.calculateFaceBrightness(PointOneWorldPos, PointTwoWorldPos, PointThreeWorldPos, LightRay);
-
-        Pixel Painted;
-        if(!Debug)  Painted = Color;
-        else Painted = modelColors[i];
-        Painted.Blue *= faceBrightness;
-        Painted.Red *= faceBrightness;
-        Painted.Green *= faceBrightness;
+        for(size_t y = 1; y + 1 < ClippedCorners.size(); y++)
+        {
+            Vector4d clippedPointOne = ClippedCorners[0];
+            Vector4d clippedPointTwo = ClippedCorners[y];
+            Vector4d clippedPointThree = ClippedCorners[y + 1];
         
-        
+            //if (pointOne.z + pointOne.w < 0 || pointTwo.z + pointTwo.w < 0 || pointThree.z + pointThree.w < 0) continue;
+            if( !UsefulFunctions.backFaceCullingCheck(&clippedPointOne, &clippedPointTwo, &clippedPointThree) ) { continue; }
 
-        DisplayObject.paintPixel
-                (  ScreenPointOne.first, ScreenPointOne.second, (pointOne.z / pointOne.w),
-                   ScreenPointTwo.first, ScreenPointTwo.second, (pointTwo.z / pointTwo.w),
-                   ScreenPointThree.first, ScreenPointThree.second, (pointThree.z / pointThree.w),
-                   Painted
-                );
+            std::pair<double,double> ScreenPointOne = UsefulFunctions.putToScreen(&clippedPointOne, width, height);
+            std::pair<double,double> ScreenPointTwo = UsefulFunctions.putToScreen(&clippedPointTwo, width, height);
+            std::pair<double,double> ScreenPointThree = UsefulFunctions.putToScreen(&clippedPointThree, width, height);
+
+            double faceBrightness = DisplayObject.calculateFaceBrightness(PointOneWorldPos, PointTwoWorldPos, PointThreeWorldPos, LightRay);
+
+            Pixel Painted;
+            Painted = modelColors.size() > 0 ? modelColors[i] : (*Color);
+            Painted.Blue *= faceBrightness;
+            Painted.Red *= faceBrightness;
+            Painted.Green *= faceBrightness;
+            
+            DisplayObject.paintPixel
+            (   ScreenPointOne.first, ScreenPointOne.second, (clippedPointOne.z / clippedPointOne.w),
+                ScreenPointTwo.first, ScreenPointTwo.second, (clippedPointTwo.z / clippedPointTwo.w),
+                ScreenPointThree.first, ScreenPointThree.second, (clippedPointThree.z / clippedPointThree.w),
+                Painted
+            );
+        }
     }
 
     return;
@@ -125,8 +144,11 @@ int DrawScene(HDC DeviceContext)
 
     // Matrix<double,4,4> newPerspecitve = proj.GetFourByFourMatrixMultiplication(view).GetFourByFourMatrixMultiplication(model);
 
-    DrawObject(Object, LightRay, camera, Pixel(255,255,255), transformMatrix, false);
-    DrawObject(CheckerboardDebugGrid, LightRay, camera, Pixel(255,0,0), floorMatrix, true);
+    //DrawObject(Object, LightRay, camera, Pixel(255,255,255), transformMatrix, false);
+    //DrawObject(CheckerboardDebugGrid, LightRay, camera, Pixel(255,0,0), floorMatrix, true);
+    //Mesh objectToDraw, Vector3d<double> LightRay, Camera camera, Pixel Color, Transform p_transformMatrix
+    for(const SceneObject Object : objectsToDraw)
+        DrawObject( Object.ObjectModel , LightRay, camera, Object.ObjectColor, Object.ModelTransform);
 
     paintBitMap(&DisplayObject);
     StretchDIBits(DeviceContext, 0, 0, G_MonitorWidth, G_MonitorHeight, 0, 0, width, height, g_backbuffer.memory_canvas, &g_backbuffer.BitMapInfo, DIB_RGB_COLORS, SRCCOPY);
@@ -139,10 +161,11 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
+    QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter (&lastFrame);
+
     LARGE_INTEGER FrameStart;
     LARGE_INTEGER FrameEnd;
-    LARGE_INTEGER Frequency;
-    QueryPerformanceFrequency(&Frequency);
 
     transformMatrix.position = Vector3d<double>(0, 0, -5);
     transformMatrix.rotation = Vector3d<double>(0, 0, 0);   // 90 degrees of yaw
@@ -151,6 +174,22 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     floorMatrix.position = Vector3d<double>(0, -2, 0);
     floorMatrix.rotation = Vector3d<double>(0, 0, 0);   // 90 degrees of yaw
     floorMatrix.scale    = Vector3d<double>(1, 1, 1);
+
+    Pixel White(0xFF, 0xFF, 0xFF);
+
+    SceneObject MonkeyHead;
+    MonkeyHead.ObjectModel = &Object;
+    MonkeyHead.ModelTransform = &transformMatrix;
+    MonkeyHead.ObjectColor = &White;
+
+    objectsToDraw.push_back(MonkeyHead);
+
+    SceneObject ChessGrid;
+    ChessGrid.ObjectModel = &CheckerboardDebugGrid;
+    ChessGrid.ModelTransform = &floorMatrix;
+    ChessGrid.ObjectColor = &White;
+
+    objectsToDraw.push_back(ChessGrid);
 
     (void)hPrevInstance;
     (void)lpCmdLine;
@@ -214,6 +253,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     {
         HDC DeviceContext = GetDC(g_window_handle);
         QueryPerformanceCounter(&FrameStart);
+
         while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE))
         {
             if (msg.message == WM_QUIT)
@@ -228,6 +268,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
         if (!running) break;
 
+        LARGE_INTEGER now;
+        QueryPerformanceCounter (&now);
+
+        FrameTime = (double) ( (now.QuadPart - lastFrame.QuadPart) / double(frequency.QuadPart) );
+        lastFrame = now;
+
+        if(FrameTime > 0.1) FrameTime = 0.1;
+
         //processInput();
         handleInput();
         RECT client;
@@ -240,7 +288,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         char c_DebugBuffer[64] = {0};
 
         double elapsedMs = (double)(FrameEnd.QuadPart - FrameStart.QuadPart) * 1000.0
-                 / (double)Frequency.QuadPart;
+                 / (double)frequency.QuadPart;
 
         sprintf_s(c_DebugBuffer, sizeof(c_DebugBuffer),
                 "Frame: %.2f ms (%.0f fps)", elapsedMs, 1000.0 / elapsedMs);

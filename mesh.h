@@ -19,6 +19,8 @@ class Mesh
         std::vector<Vector3d<double>> mesh_vertices;
         std::vector<Triangle> mesh_triangles;
         std::vector<Pixel> mesh_triangles_colors;
+        double sphereRadius;
+        Vector3d<double> BoundingCenter;
     public:
         const std::vector<Vector3d<double>>& getVertices();
         const std::vector<Triangle>& getTriangles() const;
@@ -26,6 +28,9 @@ class Mesh
         void makeDebugCube();
         bool makeDebugChessGrid(int width, int tileWidth, Pixel CheckerBoardColorDark, Pixel CheckerBoardColorLight);
         bool loadObjFile(std::string ObjFilePath);
+        double getSphereRadius();
+        Vector3d<double> getBoundingCenter();
+        void calculateBoundingCenter();
 };
 
 inline const std::vector<Vector3d<double>>& Mesh::getVertices() 
@@ -58,5 +63,16 @@ Mesh::makeDebugCube(void)
         Triangle(0, 3, 7), Triangle(1, 5, 6), Triangle(0, 2, 3), Triangle(7, 5, 4),
         Triangle(0, 5, 1), Triangle(3, 6, 7), Triangle(0, 7, 4), Triangle(1, 6, 2)
     };
+}
 
+inline 
+Vector3d<double> Mesh::getBoundingCenter()
+{
+    return this->BoundingCenter;
+}
+
+inline
+double Mesh::getSphereRadius()
+{
+    return this->sphereRadius;
 }

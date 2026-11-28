@@ -151,11 +151,6 @@ Camera::getViewMatrix(void)
     up = up.normalizeVector();
     Vector3d<double> pos = this->cameraPosition;
 
-    double test1 = right.getDotProduct(up);
-    double test2 = up.getDotProduct(foward);
-    double test3 = right.getDotProduct(foward);
-    //cout<<right.getDotProduct(up)<< up.getDotProduct(foward), right.getDotProduct(foward)
-
     Matrix<double, 4, 4> viewMatrix(0);
 
     viewMatrix.MatrixArray[0][0] = right.getVectorIndex(0);  

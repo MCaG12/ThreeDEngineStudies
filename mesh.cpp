@@ -55,6 +55,7 @@ Mesh::loadObjFile(std::string ObjFilePath)
         std::cout << mesh_vertices[i].getVectorIndex(0) << " "
                   << mesh_vertices[i].getVectorIndex(1) << " "
                   << mesh_vertices[i].getVectorIndex(2) << "\n";
+    calculateBoundingCenter();
     return true;
 }
 
@@ -97,5 +98,28 @@ Mesh::makeDebugChessGrid(int width, int tileWidth, Pixel CheckerBoardColorDark, 
 
         }
     }
+    calculateBoundingCenter();
     return true;
+}
+
+void
+Mesh::calculateBoundingCenter()
+{
+    Vector3d<double> center(0,0,0);
+    for(Vector3d<double> vertice : this->mesh_vertices)
+        center += vertice;
+
+    center = center * ( 1.0 / this->mesh_vertices.size() );
+    
+    double radius = 0;
+
+    for(Vector3d<double> vertice : this->mesh_vertices)
+    {
+        double current = (vertice - center).getLength();
+        if(radius < current) radius = current;
+    }
+
+    this->BoundingCenter = center;
+    this->sphereRadius = radius;
+
 }

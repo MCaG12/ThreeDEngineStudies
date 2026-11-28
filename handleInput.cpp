@@ -29,11 +29,11 @@ void handleInput(void)
     bool RotateUpFoward      = KEY_DOWN('N');
     bool RotateUpBack        = KEY_DOWN('M');
 
-    double cameraYaw = (*camera.getCameraYaw());
+    //double cameraYaw = (*camera.getCameraYaw());
     double cameraPitch = (*camera.getCameraPitch());
 
-    double step = 0.1;
-    double turnStep = 1; 
+    double step = (MovementSpeed * FrameTime);
+    double turnStep = (turnSpeed * FrameTime); 
 
     Vector3d foward = camera.getFowardVector();
     foward.setVectorIndex(1, 0.0); 

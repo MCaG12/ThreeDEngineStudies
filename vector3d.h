@@ -9,6 +9,7 @@ class Vector3d
 
     public:
 
+        Vector3d();
         Vector3d(type x, type y, type z); 
 
         Vector3d<type> operator+(const Vector3d<type>& otherVector) const;
@@ -38,6 +39,12 @@ class Vector3d
         type getVectorIndex(int Index) const;
         void setVectorIndex(int Index, double newVal);
 };
+
+template<class type>
+Vector3d<type>::Vector3d() : Vec{0, 0, 0} 
+{
+
+}
 
 template<class type>
 Vector3d<type>::Vector3d(type x, type y, type z)
