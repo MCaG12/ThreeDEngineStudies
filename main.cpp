@@ -32,6 +32,9 @@ Utils UsefulFunctions;
 
 Camera camera(width, height, 90, origin);
 
+double cursorDeltaX;
+double cursorDeltaY;
+
 void paintBitMap(display *DisplayObject)
 {
     for (int y = 0; y < height; y++)
@@ -167,6 +170,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     LARGE_INTEGER FrameStart;
     LARGE_INTEGER FrameEnd;
 
+    POINT cursorPosition;
+    POINT monitorCenter;
+
     transformMatrix.position = Vector3d<double>(0, 0, -5);
     transformMatrix.rotation = Vector3d<double>(0, 0, 0);   // 90 degrees of yaw
     transformMatrix.scale    = Vector3d<double>(1, 1, 1);
@@ -276,12 +282,25 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
         if(FrameTime > 0.1) FrameTime = 0.1;
 
-        //processInput();
-        handleInput();
         RECT client;
         GetClientRect(g_window_handle, &client);
         int clientWidth  = client.right - client.left;
         int clientHeight = client.bottom - client.top;
+
+        monitorCenter.x = clientWidth / 2;
+        monitorCenter.y = clientHeight / 2;
+
+        ClientToScreen(g_window_handle, &monitorCenter);
+
+        GetCursorPos(&cursorPosition);
+
+        cursorDeltaX = cursorPosition.x - monitorCenter.x;
+        cursorDeltaY = cursorPosition.y  - monitorCenter.y;
+
+        handleInput();
+
+        if (GetForegroundWindow() == g_window_handle) SetCursorPos(monitorCenter.x, monitorCenter.y);
+
         if (clientWidth > 0 && clientHeight > 0) DrawScene(DeviceContext);
         QueryPerformanceCounter(&FrameEnd);
 

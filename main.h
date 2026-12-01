@@ -20,12 +20,18 @@ extern int width;
 extern int height;
 extern HWND g_window_handle;
 
+extern POINT cursorPosition;
+extern POINT monitorCenter;
+
 extern LARGE_INTEGER frequency;
 extern LARGE_INTEGER lastFrame;
 extern double FrameTime;
 
+constexpr  double Sensitivity = 0.5;
 constexpr  double MovementSpeed = 6.0;
 constexpr  double turnSpeed = 90.0;
+extern double cursorDeltaX;
+extern double cursorDeltaY;
 
 #define KEY_DOWN(k) (GetAsyncKeyState(k))
 

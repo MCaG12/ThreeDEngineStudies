@@ -14,11 +14,11 @@ void handleInput(void)
     bool RightKeyIsDown   = KEY_DOWN('D');
     bool LeftKeyIsDown    = KEY_DOWN('A');
 
-    bool LookLeftIsDown    = KEY_DOWN(VK_LEFT);
-    bool LookRightIsDown   = KEY_DOWN(VK_RIGHT);
+    // bool LookLeftIsDown    = KEY_DOWN(VK_LEFT);
+    // bool LookRightIsDown   = KEY_DOWN(VK_RIGHT);
 
-    bool LookUpIsDown    = KEY_DOWN(VK_UP);
-    bool LookDownIsDown   = KEY_DOWN(VK_DOWN);
+    // bool LookUpIsDown    = KEY_DOWN(VK_UP);
+    // bool LookDownIsDown   = KEY_DOWN(VK_DOWN);
 
     bool RotateRightFoward      = KEY_DOWN('Y');
     bool RotateRightBack        = KEY_DOWN('U');
@@ -29,8 +29,20 @@ void handleInput(void)
     bool RotateUpFoward      = KEY_DOWN('N');
     bool RotateUpBack        = KEY_DOWN('M');
 
-    //double cameraYaw = (*camera.getCameraYaw());
+    double cameraYaw = (*camera.getCameraYaw());
     double cameraPitch = (*camera.getCameraPitch());
+
+    double newYaw =  cameraYaw + (Sensitivity * cursorDeltaX);
+    if(newYaw > 89.0) newYaw = 89.0;
+
+    double newPitch = cameraPitch - (Sensitivity * cursorDeltaY);
+    if(newPitch < -89.0) newPitch = -89.0;
+
+    cameraPitch = newPitch;
+    cameraYaw = newYaw;
+
+    camera.setCameraYaw(cameraYaw);
+    camera.setCameraPitch(cameraPitch);
 
     double step = (MovementSpeed * FrameTime);
     double turnStep = (turnSpeed * FrameTime); 
@@ -79,30 +91,30 @@ void handleInput(void)
        // camera.getCameraPosition()->setVectorIndex(0, camera.getCameraPosition()->getVectorIndex(0) - 1);
     }
 
-    if(LookLeftIsDown) 
-    {
-        camera.setCameraYaw( (*camera.getCameraYaw()) - turnStep);
-    }
+    // if(LookLeftIsDown) 
+    // {
+    //     camera.setCameraYaw(CameraYaw);
+    // }
 
-    if(LookRightIsDown) 
-    {
-        camera.setCameraYaw( (*camera.getCameraYaw()) + turnStep );
-    }
+    // if(LookRightIsDown) 
+    // {
+    //     camera.setCameraYaw( (*camera.getCameraYaw()) + turnStep );
+    // }
 
-    if(LookUpIsDown) 
-    {
+    // if(LookUpIsDown) 
+    // {
         
-        double newPitch = cameraPitch + 1;
-        if(newPitch > 89.0) newPitch = 89.0;
-        camera.setCameraPitch(  newPitch );
-    }
+    //     double newPitch = cameraPitch + 1;
+    //     if(newPitch > 89.0) newPitch = 89.0;
+    //     camera.setCameraPitch(  newPitch );
+    // }
 
-    if(LookDownIsDown) 
-    {
-        double newPitch = cameraPitch - 1;
-        if(newPitch < -89.0) newPitch = -89.0;
-        camera.setCameraPitch(  newPitch );
-    }
+    // if(LookDownIsDown) 
+    // {
+    //     double newPitch = cameraPitch - 1;
+    //     if(newPitch < -89.0) newPitch = -89.0;
+    //     camera.setCameraPitch(  newPitch );
+    // }
         
     //model manipulation keys
     if(UpKeyIsDown) 
